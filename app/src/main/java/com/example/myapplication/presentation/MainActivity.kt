@@ -25,12 +25,19 @@ import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
@@ -41,6 +48,10 @@ import com.google.gson.annotations.SerializedName
 import com.google.gson.JsonParser
 import java.io.IOException
 import androidx.navigation.NavController
+import androidx.wear.compose.material.Card
+import androidx.wear.compose.material.CardDefaults
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Typography
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
@@ -72,7 +83,7 @@ class MainActivity : ComponentActivity() {
 
 
     private val jsonState = mutableStateOf<JsonObject?>(null)
-
+    private val jsonState1 = mutableStateOf<JsonObject?>(null)
     val gson = Gson()
 
     private val tag = "HTTP_DEMO"
@@ -125,24 +136,9 @@ class MainActivity : ComponentActivity() {
 
     }
 
-    fun getpval(){
-        val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
-        val csrfToken=prefs.getString("KEY","KEY")?:"KEY"
-        Log.d("Spref",csrfToken)
 
 
-    }
-    fun clearval(){
-        val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
-        prefs.edit().clear().apply()
-    }
-    fun message(text: String){
 
-        val duration = Toast.LENGTH_SHORT
-
-        val toast = Toast.makeText(this, text, duration)
-        toast.show()
-    }
     fun getdo(navController: NavController) {
 
         val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
@@ -201,6 +197,78 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    fun clearval(){
+        val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        prefs.edit().clear().apply()
+    }
+
+    fun message(text: String){
+
+        val duration = Toast.LENGTH_SHORT
+
+        val toast = Toast.makeText(this, text, duration)
+        toast.show()
+    }
+    fun getattendance(navController: NavController){
+
+
+        val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        val csrfToken=prefs.getString("KEY","KEY")?:"KEY"
+        Log.d("xcsrftoken",csrfToken)
+        val request = Request.Builder()
+            .url("https://campusapi.fly.dev/api/auth/user/")
+
+            .addHeader("accept", "*/*")
+            .addHeader("accept-language", "en-GB,en-US;q=0.9,en;q=0.8")
+            .addHeader("content-type", "application/json")
+            .addHeader("dnt", "1")
+            .addHeader("origin", "https://campusweb.vercel.app")
+            .addHeader("priority", "u=1, i")
+            .addHeader("referer", "https://campusweb.vercel.app/")
+            .addHeader(
+                "sec-ch-ua",
+                "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\""
+            )
+            .addHeader("sec-ch-ua-mobile", "?0")
+            .addHeader("sec-ch-ua-platform", "\"Windows\"")
+            .addHeader("sec-fetch-dest", "empty")
+            .addHeader("sec-fetch-mode", "cors")
+            .addHeader("sec-fetch-site", "cross-site")
+            .addHeader("x-csrf-token", csrfToken)
+            .addHeader(
+                "user-agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+            )
+
+            .build()
+        message("Requestig.....!")
+        client.newCall(request).enqueue(object : Callback {
+
+            override fun onFailure(call: Call, e: IOException) {
+                Log.e("API", "Request failed", e)
+                message("Request Failed!")
+
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val body = response.body?.string()
+                var ttresponse=response.body.toString()
+                Log.d("ttcallabck",body?:"none")
+                val root = JsonParser
+                    .parseString(body)
+                    .asJsonObject
+                runOnUiThread {
+                    jsonState1.value = root
+                    navController.navigate("attendance")
+                }
+
+                Log.d("ttcallabck-timetable","attendance")
+
+            }
+        })
+
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
@@ -212,8 +280,10 @@ class MainActivity : ComponentActivity() {
             NavContainer(
                 onPowerClick = { login() },
                 getdo = { navController -> getdo(navController) },
+                get_att={navController -> getattendance(navController)},
                 clearval = { clearval() },
-                jsonState = jsonState
+                jsonState = jsonState,
+                jsonState1 = jsonState1
             )
         }
     }
@@ -225,7 +295,9 @@ fun NavContainer(
     onPowerClick: () -> Unit,
     getdo: (NavController) -> Unit,
     clearval: () -> Unit,
-    jsonState: MutableState<JsonObject?>
+    get_att: (NavController) -> Unit,
+    jsonState: MutableState<JsonObject?>,
+    jsonState1: MutableState<JsonObject?>
 ) {
     val navController = rememberSwipeDismissableNavController()
 
@@ -238,7 +310,8 @@ fun NavContainer(
             PowerScreen(
                 navController = navController,
                 onPowerClick = onPowerClick,
-                onDoCLick = { getdo(navController) },   // 👈 pass navController
+                onDoCLick = { getdo(navController) },
+                get_att={get_att(navController)},
                 clearval = clearval
             )
         }
@@ -247,56 +320,78 @@ fun NavContainer(
             jsonState.value?.let {
                 TimetableList(it)
             }
+
+        }
+        composable("attendance") {
+            jsonState1.value?.let {
+                AttendanceScreen(it)
+            }
+
         }
     }
 }
 
 
 @Composable
-fun PowerScreen(navController: NavController,
-                onPowerClick: () -> Unit,
-                onDoCLick:()->Unit,
-                clearval:()->Unit
+fun PowerScreen(
+    navController: NavController,
+    onPowerClick: () -> Unit,
+    onDoCLick: () -> Unit,
+    clearval: () -> Unit,
+    get_att: () -> Unit,
 ) {
     Scaffold(
         timeText = { TimeText() }
     ) {
 
-        Row(
+        Column(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Button(
-                onClick = onPowerClick,
 
-
-                modifier = Modifier.size(56.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Login")
+                Button(
+                    onClick = onPowerClick,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Text("Login")
+                }
+
+                Button(
+                    onClick = onDoCLick,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Text("📅⌚")
+                }
             }
 
-            Button(
-                onClick = onDoCLick,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Text("📅⌚")
-            }
-            Button(
-                onClick = clearval,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Text("Logout")
-            }
+            Spacer(modifier = Modifier.height(20.dp))
 
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = get_att,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Text("%")
+                }
 
+                Button(
+                    onClick = clearval,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Text("Logout")
+                }
+            }
         }
-
-
     }
-
 }
-
 
 @Composable
 fun TimetableList(root: JsonObject) {
@@ -362,3 +457,113 @@ fun PeriodRow(
     }
 }
 
+
+
+
+
+@Composable
+fun AttendanceScreen(json: JsonObject) {
+
+    val coursesArray = json.getAsJsonArray("courses")
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+
+        items(coursesArray.size()) { index ->
+
+            val obj = coursesArray[index].asJsonObject
+
+            // skip non-attendance objects
+            if (!obj.has("hoursConducted")) return@items
+
+            val title = obj["courseTitle"].asString
+            val category = obj["category"].asString
+            val conducted = obj["hoursConducted"].asDouble
+            val present = obj["hoursPresent"].asDouble
+            val percent = obj["attendancePercent"].asDouble
+            val margin = obj["margin"].asInt
+
+            AttendanceCardRaw(
+                title,
+                category,
+
+                percent,
+                margin
+            )
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+@Composable
+fun AttendanceCardRaw(
+    title: String,
+    category: String,
+    percent: Double,
+    margin: Int
+) {
+
+    val progress = (percent / 100f).toFloat().coerceIn(0f, 1f)
+
+    val color = when {
+        margin == 0 -> Color.Red
+
+        else -> Color(0xFF2E7D32)
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = Color.Black
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+
+            Text(title, color = Color.White)
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text("Type: $category", color = Color.LightGray)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp),
+                    color = color,
+                    trackColor = color.copy(alpha = 0.2f)
+                )
+
+                Text(
+                    text = "${percent}%",
+                    modifier = Modifier.align(Alignment.Center),
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Margin: $margin",
+                color = color
+            )
+        }
+    }
+}

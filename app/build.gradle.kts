@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.google.gms.google.services)
+
 
 }
 
@@ -61,10 +61,10 @@ dependencies {
     implementation(libs.horologist.compose.tools)
     implementation(libs.horologist.tiles)
     implementation(libs.watchface.complications.data.source.ktx)
-    implementation(libs.firebase.database)
     implementation(libs.okhttp)
     implementation(libs.foundation)
     implementation(libs.compose.navigation)
+    implementation(libs.material3)
 
 
     androidTestImplementation(platform(libs.compose.bom))
